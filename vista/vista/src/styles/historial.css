@@ -1,0 +1,126 @@
+/* ---------------- Historial ---------------- */
+
+.history-filters {
+  padding: 18px 20px 20px;
+}
+
+.history-filters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.history-filters-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+}
+
+.history-filters-head h2 svg {
+  color: var(--cyan-text);
+}
+
+.filter-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--cyan-text);
+}
+
+.filter-clear:hover {
+  color: var(--heading);
+}
+
+.history-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(200px, 1.25fr);
+  gap: 12px;
+  align-items: end;
+}
+
+.history-filters-grid .form-field label {
+  font-size: 10.5px;
+}
+
+.history-filters-grid .form-field input,
+.history-filters-grid .form-field select {
+  padding: 9px 11px;
+  font-size: 11.5px;
+}
+
+.history-search-field .search-box {
+  min-width: 0;
+  padding: 9px 11px;
+}
+
+.history-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.history-summary strong {
+  color: var(--heading);
+  font-size: 13px;
+}
+
+.history-summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.history-summary-item svg {
+  color: var(--cyan-text);
+}
+
+.history-table-card {
+  overflow: hidden;
+}
+
+.history-table td {
+  vertical-align: middle;
+}
+
+.history-participant {
+  font-size: 11.5px;
+  color: var(--heading);
+}
+
+.history-task {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1280px) {
+  .history-filters-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .history-search-field {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .history-filters-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .history-filters-grid {
+    grid-template-columns: 1fr;
+  }
+}
