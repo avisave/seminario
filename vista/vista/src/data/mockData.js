@@ -10,6 +10,7 @@
 export const TIPOS_EVALUACION = {
   habla: { label: "Habla", color: "cyan" },
   lectura: { label: "Lectura", color: "yellow" },
+  combinado: { label: "Integral", color: "primary" },
 };
 
 export const ESTADOS_EVALUACION = {
@@ -396,7 +397,7 @@ export const TEXTOS_LECTURA = [
     id: "texto-1",
     titulo: "El árbol del patio",
     nivel: "Inicial",
-    palabras: 93,
+    palabras: 52,
     contenido:
       "En el patio de la casa hay un árbol muy grande. Por la mañana, los pájaros cantan entre sus ramas y el sol entra por las hojas. Los niños juegan a su sombra y escuchan el viento. Cuando llega la tarde, el árbol parece dormir y todo el patio queda en silencio.",
   },
@@ -404,7 +405,7 @@ export const TEXTOS_LECTURA = [
     id: "texto-2",
     titulo: "La plaza del barrio",
     nivel: "Intermedio",
-    palabras: 96,
+    palabras: 49,
     contenido:
       "La plaza del barrio está cerca de la escuela. Tiene bancas de madera, una fuente pequeña y muchos árboles. Cada sábado, las familias llegan con mantas y comida para compartir. Los niños corren, saltan y juegan con la pelota hasta que el sol se esconde detrás de las casas.",
   },
@@ -412,7 +413,7 @@ export const TEXTOS_LECTURA = [
     id: "texto-3",
     titulo: "El viaje de la tortuga",
     nivel: "Avanzado",
-    palabras: 132,
+    palabras: 63,
     contenido:
       "Una tortuga llamada Lila vivía en una laguna tranquila. Un día decidió caminar hasta la colina para ver el mar. Avanzó despacio, con paciencia, mirando las flores y escuchando a los insectos. Cuando por fin llegó a la cima, descubrió un horizonte azul que brillaba bajo el sol. Lila sonrió y comprendió que cada paso, aunque pequeño, la había acercado a su sueño.",
   },

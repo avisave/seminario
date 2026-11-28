@@ -22,6 +22,12 @@ class Settings(BaseSettings):
 
     max_audio_bytes: int = 25 * 1024 * 1024
 
+    # Integración de IA (valores por defecto seguros; no modifica lo anterior).
+    ia_service_url: str = "http://127.0.0.1:8001"
+    ia_timeout_s: float = 45.0
+    ia_modelo_dir: str = ""
+    analisis_modo: str = "modelo"
+
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",

@@ -7,13 +7,16 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from gridfs import GridFSBucket
 from gridfs.errors import NoFile
-from pymongo import MongoClient
+from pymongo import ASCENDING, MongoClient
 
 from .config import settings
 
 client = MongoClient(settings.mongo_url, serverSelectionTimeoutMS=3000)
+# Base de datos dedicada exclusivamente al almacenamiento de audios.
 mongo_db = client[settings.mongo_db]
 fs = GridFSBucket(mongo_db, bucket_name="audios")
+
+COLECCIONES_AUDIO = ("audios.files", "audios.chunks")
 
 
 class AudioNoEncontrado(Exception):
@@ -26,6 +29,38 @@ def ping_mongo() -> bool:
         return True
     except Exception:
         return False
+
+
+def inicializar_bd_audios() -> dict[str, object]:
+    """Crea y verifica la base de datos Mongo reservada solo a audios.
+
+    Se ejecuta en el arranque del backend y también puede llamarse de forma
+    manual. No toca otras bases de datos y elimina la dependencia de que
+    exista un primer audio para que las colecciones GridFS aparezcan.
+    """
+    if not ping_mongo():
+        raise RuntimeError(f"No se pudo conectar con MongoDB en {settings.mongo_url}")
+
+    existentes = set(mongo_db.list_collection_names())
+    for nombre in COLECCIONES_AUDIO:
+        if nombre not in existentes:
+            mongo_db.create_collection(nombre)
+
+    mongo_db["audios.files"].create_index(
+        [("filename", ASCENDING), ("uploadDate", ASCENDING)]
+    )
+    mongo_db["audios.chunks"].create_index(
+        [("files_id", ASCENDING), ("n", ASCENDING)], unique=True
+    )
+    mongo_db["audios.files"].create_index([("metadata.participante_id", ASCENDING)])
+    mongo_db["audios.files"].create_index([("metadata.tipo", ASCENDING)])
+
+    return {
+        "base_datos": settings.mongo_db,
+        "bucket": "audios",
+        "colecciones": list(COLECCIONES_AUDIO),
+        "audios_existentes": contar_audios(),
+    }
 
 
 def guardar_audio(

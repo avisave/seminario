@@ -1,8 +1,11 @@
+import re
 from datetime import datetime, timezone
+from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Response, status
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic.alias_generators import to_snake
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -10,8 +13,19 @@ from sqlalchemy.orm import Session
 from .analysis import generar_resultado
 from .config import settings
 from .database import crear_tablas, get_db
+from .ia.router import router as ia_router
 from .models import Configuracion, Evaluacion, Participante
-from .mongo import ping_mongo
+from .mongo import (
+    AudioNoEncontrado,
+    contar_audios,
+    eliminar_audio,
+    eliminar_todos_los_audios,
+    existe_audio,
+    guardar_audio,
+    inicializar_bd_audios,
+    obtener_audio,
+    ping_mongo,
+)
 from .schemas import (
     AnalisisCreate,
     AnalisisOut,
@@ -41,10 +55,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Capa aditiva de IA. Las rutas /api/* existentes no se modifican.
+app.include_router(ia_router)
+
 
 @app.on_event("startup")
 def iniciar_base_datos() -> None:
     crear_tablas()
+    inicializar_bd_audios()
 
 
 def nuevo_codigo(db: Session, modelo: type, campo: str, prefijo: str) -> str:
@@ -78,9 +96,36 @@ def obtener_configuracion(db: Session) -> Configuracion:
     return configuracion
 
 
+RANGO_BYTES = re.compile(r"bytes=(\d*)-(\d*)")
+EXTENSIONES_AUDIO = {".webm", ".ogg", ".oga", ".mp3", ".mp4", ".m4a", ".wav", ".aac"}
+
+
+def _nombre_seguro(nombre: str) -> str:
+    return nombre.replace('"', "_").replace("\r", "").replace("\n", "")
+
+
+def _iterar_audio(archivo, inicio: int, longitud: int):
+    archivo.seek(inicio)
+    restante = longitud
+    try:
+        while restante > 0:
+            trozo = archivo.read(min(64 * 1024, restante))
+            if not trozo:
+                break
+            restante -= len(trozo)
+            yield trozo
+    finally:
+        archivo.close()
+
+
 @app.get("/")
 def inicio() -> dict[str, str]:
     return {"mensaje": "Backend funcionando correctamente"}
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
 
 
 @app.get("/estado", response_model=EstadoOut)
@@ -107,7 +152,7 @@ def conteos(db: Session = Depends(get_db)) -> ConteoOut:
     return ConteoOut(
         participantes=db.query(Participante).count(),
         evaluaciones=db.query(Evaluacion).count(),
-        audios=0,
+        audios=contar_audios() if ping_mongo() else 0,
     )
 
 
@@ -156,8 +201,15 @@ def eliminar_participante(participante_id: str, db: Session = Depends(get_db)) -
     participante = db.get(Participante, participante_id)
     if participante is None:
         raise HTTPException(status_code=404, detail="Participante no encontrado.")
+    audio_ids = [
+        evaluacion.audio_id
+        for evaluacion in db.query(Evaluacion).filter(Evaluacion.participante_id == participante_id).all()
+        if evaluacion.audio_id
+    ]
     db.delete(participante)
     db.commit()
+    for audio_id in audio_ids:
+        eliminar_audio(audio_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -174,6 +226,8 @@ def listar_evaluaciones(db: Session = Depends(get_db)) -> list[Evaluacion]:
 def crear_evaluacion(datos: EvaluacionCreate, db: Session = Depends(get_db)) -> Evaluacion:
     if db.get(Participante, datos.participante_id) is None:
         raise HTTPException(status_code=404, detail="Participante no encontrado.")
+    if datos.audio_id and not existe_audio(datos.audio_id):
+        raise HTTPException(status_code=404, detail="El audio referenciado no existe en MongoDB.")
     evaluacion = Evaluacion(
         id=str(uuid4()),
         codigo=nuevo_codigo_evaluacion(db),
@@ -183,6 +237,19 @@ def crear_evaluacion(datos: EvaluacionCreate, db: Session = Depends(get_db)) -> 
     db.commit()
     db.refresh(evaluacion)
     return evaluacion
+
+
+@app.delete("/api/evaluaciones/{evaluacion_id}", status_code=status.HTTP_204_NO_CONTENT)
+def eliminar_evaluacion(evaluacion_id: str, db: Session = Depends(get_db)) -> Response:
+    evaluacion = db.get(Evaluacion, evaluacion_id)
+    if evaluacion is None:
+        raise HTTPException(status_code=404, detail="Evaluación no encontrada.")
+    audio_id = evaluacion.audio_id
+    db.delete(evaluacion)
+    db.commit()
+    if audio_id:
+        eliminar_audio(audio_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.get("/api/configuracion", response_model=ConfiguracionOut)
@@ -201,6 +268,39 @@ def guardar_configuracion(
     db.commit()
     db.refresh(configuracion)
     return configuracion
+
+
+@app.post("/api/analisis/combinado", response_model=AnalisisOut)
+def analizar_prueba_integral(
+    datos: AnalisisCreate, db: Session = Depends(get_db)
+) -> AnalisisOut:
+    if db.get(Participante, datos.participante_id) is None:
+        raise HTTPException(status_code=404, detail="Participante no encontrado.")
+    resultado = {
+        "habla": generar_resultado(
+            "habla",
+            datos.participante_id,
+            datos.tarea,
+            duracion_seg=datos.duracion_seg,
+        ),
+        "lectura": generar_resultado(
+            "lectura",
+            datos.participante_id,
+            datos.tarea,
+            duracion_seg=datos.duracion_seg,
+            total_palabras=datos.total_palabras,
+        ),
+    }
+    return AnalisisOut(
+        resultado=resultado,
+        tarea=datos.tarea,
+        duracion_seg=datos.duracion_seg,
+        origen_audio=datos.origen_audio,
+        fecha=datetime.now(timezone.utc),
+        audio_id=datos.audio_id,
+        audio_nombre=datos.audio_nombre,
+        audio_url=f"/api/audios/{datos.audio_id}" if datos.audio_id else None,
+    )
 
 
 @app.post("/api/analisis/{tipo}", response_model=AnalisisOut)
@@ -224,7 +324,112 @@ def analizar_muestra(
         duracion_seg=datos.duracion_seg,
         origen_audio=datos.origen_audio,
         fecha=datetime.now(timezone.utc),
+        audio_id=datos.audio_id,
+        audio_nombre=datos.audio_nombre,
+        audio_url=f"/api/audios/{datos.audio_id}" if datos.audio_id else None,
     )
+
+
+@app.post("/api/audios", status_code=status.HTTP_201_CREATED)
+async def subir_audio(
+    audio: UploadFile = File(...),
+    participante_id: str | None = Form(default=None, alias="participanteId"),
+    tipo: str | None = Form(default=None),
+    origen_audio: str = Form(default="grabacion", alias="origenAudio"),
+) -> dict[str, object]:
+    nombre = (audio.filename or "muestra-audio").replace("\r", "").replace("\n", "")
+    extension = "." + nombre.rsplit(".", 1)[-1].lower() if "." in nombre else ""
+    content_type = (audio.content_type or "").lower()
+
+    if not content_type.startswith("audio/") and extension not in EXTENSIONES_AUDIO:
+        raise HTTPException(status_code=415, detail="El archivo debe ser un audio válido.")
+    if origen_audio not in {"grabacion", "archivo"}:
+        raise HTTPException(status_code=422, detail="Origen de audio no válido.")
+
+    contenido = await audio.read()
+    if not contenido:
+        raise HTTPException(status_code=422, detail="El archivo de audio está vacío.")
+    if len(contenido) > settings.max_audio_bytes:
+        raise HTTPException(status_code=413, detail="El audio supera el límite de 25 MB.")
+
+    audio_id = guardar_audio(
+        contenido=contenido,
+        nombre=nombre,
+        content_type=content_type or "audio/webm",
+        metadata={
+            "participante_id": participante_id,
+            "tipo": tipo,
+            "origen_audio": origen_audio,
+            "tamano_bytes": len(contenido),
+        },
+    )
+    return {
+        "audioId": audio_id,
+        "audioUrl": f"/api/audios/{audio_id}",
+        "nombre": nombre,
+        "contentType": content_type or "audio/webm",
+        "tamanoBytes": len(contenido),
+    }
+
+
+@app.get("/api/audios/{audio_id}")
+def descargar_audio(audio_id: str, request: Request):
+    try:
+        archivo = obtener_audio(audio_id)
+    except AudioNoEncontrado as exc:
+        raise HTTPException(status_code=404, detail="Audio no encontrado.") from exc
+
+    metadata = archivo.metadata or {}
+    content_type = metadata.get("content_type") or "audio/webm"
+    nombre = _nombre_seguro(str(metadata.get("nombre") or "muestra-audio"))
+    total = int(archivo.length or 0)
+    cabeceras = {
+        "Content-Disposition": (
+            f'inline; filename="{nombre}"; filename*=UTF-8\'\'{quote(nombre)}'
+        ),
+        "Accept-Ranges": "bytes",
+    }
+
+    cabecera_rango = request.headers.get("range")
+    if cabecera_rango:
+        coincidencia = RANGO_BYTES.match(cabecera_rango.strip())
+        if coincidencia is None or total == 0:
+            archivo.close()
+            raise HTTPException(status_code=416, detail="Rango de bytes no válido.")
+        inicio_texto, fin_texto = coincidencia.groups()
+        inicio = int(inicio_texto) if inicio_texto else 0
+        fin = int(fin_texto) if fin_texto else total - 1
+        if inicio >= total or fin < inicio:
+            archivo.close()
+            raise HTTPException(status_code=416, detail="Rango de bytes no válido.")
+        fin = min(fin, total - 1)
+        longitud = fin - inicio + 1
+        cabeceras.update(
+            {
+                "Content-Range": f"bytes {inicio}-{fin}/{total}",
+                "Content-Length": str(longitud),
+            }
+        )
+        return StreamingResponse(
+            _iterar_audio(archivo, inicio, longitud),
+            status_code=206,
+            media_type=content_type,
+            headers=cabeceras,
+        )
+
+    cabeceras["Content-Length"] = str(total)
+    return StreamingResponse(
+        _iterar_audio(archivo, 0, total),
+        media_type=content_type,
+        headers=cabeceras,
+    )
+
+
+@app.delete("/api/audios/{audio_id}", status_code=status.HTTP_204_NO_CONTENT)
+def borrar_audio(audio_id: str) -> Response:
+    if not eliminar_audio(audio_id):
+        raise HTTPException(status_code=404, detail="Audio no encontrado.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.delete("/api/datos", status_code=status.HTTP_204_NO_CONTENT)
@@ -232,6 +437,7 @@ def limpiar_datos(db: Session = Depends(get_db)) -> Response:
     db.query(Evaluacion).delete(synchronize_session=False)
     db.query(Participante).delete(synchronize_session=False)
     db.commit()
+    eliminar_todos_los_audios()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -241,6 +447,7 @@ def restablecer_demo(datos: DatosDemoCreate, db: Session = Depends(get_db)) -> C
     try:
         db.query(Evaluacion).delete(synchronize_session=False)
         db.query(Participante).delete(synchronize_session=False)
+        eliminar_todos_los_audios()
 
         for item in datos.participantes:
             original_id = str(item.get("id", ""))

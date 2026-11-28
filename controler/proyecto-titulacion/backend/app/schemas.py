@@ -40,7 +40,7 @@ class ParticipanteOut(ParticipanteBase):
 # ---------------------------------------------------------
 # Evaluaciones
 # ---------------------------------------------------------
-TipoEvaluacion = Literal["habla", "lectura"]
+TipoEvaluacion = Literal["habla", "lectura", "combinado"]
 EstadoEvaluacion = Literal["completada", "procesando", "revision"]
 OrigenAudio = Literal["grabacion", "archivo"]
 
@@ -88,12 +88,23 @@ class AnalisisOut(APIModel):
     audio_url: str | None = None
 
 
+class AnalisisIAOut(AnalisisOut):
+    """Extensión aditiva para /v1; el frontend actual sigue leyendo AnalisisOut."""
+
+    fuente: str = "modelo"
+    estado: str = "completado"
+    modelo: str | None = None
+
+
 class AnalisisCreate(APIModel):
     participante_id: str
     tarea: str = Field(min_length=1, max_length=150)
     duracion_seg: int = Field(default=0, ge=0, le=7200)
     origen_audio: OrigenAudio = "grabacion"
     total_palabras: int | None = Field(default=None, ge=1, le=10000)
+    audio_id: str | None = None
+    audio_nombre: str | None = Field(default=None, max_length=255)
+    texto_objetivo: str | None = Field(default=None, max_length=4000)
 
 
 class DatosDemoCreate(APIModel):

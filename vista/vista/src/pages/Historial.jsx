@@ -51,7 +51,10 @@ export default function Historial() {
         const participante = participantes.find((p) => p.id === evaluacion.participanteId);
         const coincideParticipante =
           filtros.participanteId === "todos" || evaluacion.participanteId === filtros.participanteId;
-        const coincideTipo = filtros.tipo === "todos" || evaluacion.tipo === filtros.tipo;
+        const coincideTipo =
+          filtros.tipo === "todos" ||
+          evaluacion.tipo === filtros.tipo ||
+          (evaluacion.tipo === "combinado" && ["habla", "lectura"].includes(filtros.tipo));
         const fecha = new Date(evaluacion.fecha);
         const coincideDesde = !desde || fecha >= desde;
         const coincideHasta = !hasta || fecha <= hasta;
@@ -72,8 +75,16 @@ export default function Historial() {
       .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   }, [evaluaciones, participantes, filtros]);
 
-  const totalHabla = filtradas.filter((evaluacion) => evaluacion.tipo === "habla").length;
-  const totalLectura = filtradas.filter((evaluacion) => evaluacion.tipo === "lectura").length;
+  const totalHabla = filtradas.filter(
+    (evaluacion) => evaluacion.tipo === "habla" || evaluacion.tipo === "combinado"
+  ).length;
+  const totalLectura = filtradas.filter(
+    (evaluacion) => evaluacion.tipo === "lectura" || evaluacion.tipo === "combinado"
+  ).length;
+  const nivelDe = (evaluacion) =>
+    evaluacion.tipo === "combinado"
+      ? evaluacion.resultado?.habla?.nivel ?? "proceso"
+      : evaluacion.resultado?.nivel;
   const hayFiltros = JSON.stringify(filtros) !== JSON.stringify(FILTROS_VACIOS);
 
   function exportar() {
@@ -87,16 +98,18 @@ export default function Historial() {
       return {
         Codigo: evaluacion.codigo,
         Participante: participante?.nombre ?? "Participante eliminado",
-        Tipo: evaluacion.tipo === "habla" ? "Habla" : "Lectura",
+        Tipo:
+          { habla: "Habla", lectura: "Lectura", combinado: "Integral" }[evaluacion.tipo] ?? "—",
         Tarea: evaluacion.tarea,
         Fecha: formatFechaHora(evaluacion.fecha),
         Duracion: formatDuracion(evaluacion.duracionSeg),
-        Nivel: NIVELES_RESULTADO[evaluacion.resultado?.nivel]?.label ?? "—",
-        Precision: evaluacion.resultado?.precision != null ? `${evaluacion.resultado.precision}%` : "—",
+        Nivel: NIVELES_RESULTADO[nivelDe(evaluacion)]?.label ?? "—",
+        Precision:
+          evaluacion.resultado?.habla?.precision ?? evaluacion.resultado?.precision ?? "—",
         Velocidad:
-          evaluacion.resultado?.palabrasPorMinuto != null
-            ? `${evaluacion.resultado.palabrasPorMinuto} ppm`
-            : "—",
+          evaluacion.resultado?.lectura?.palabrasPorMinuto ??
+          evaluacion.resultado?.palabrasPorMinuto ??
+          "—",
         Estado: evaluacion.estado,
         Origen: "Demostracion",
       };
@@ -163,6 +176,7 @@ export default function Historial() {
               <option value="todos">Todos los tipos</option>
               <option value="habla">Habla</option>
               <option value="lectura">Lectura</option>
+              <option value="combinado">Integral</option>
             </select>
           </div>
 
@@ -254,7 +268,7 @@ export default function Historial() {
                     <td>{formatDuracion(evaluacion.duracionSeg)}</td>
                     <td>
                       {evaluacion.resultado ? (
-                        <NivelBadge nivel={evaluacion.resultado.nivel} />
+                        <NivelBadge nivel={nivelDe(evaluacion)} />
                       ) : (
                         <span className="muted">—</span>
                       )}

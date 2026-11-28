@@ -1,10 +1,11 @@
 const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
 async function request(path, options = {}) {
+  const esFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.body && !esFormData ? { "Content-Type": "application/json" } : {}),
       ...options.headers,
     },
   });
@@ -36,6 +37,8 @@ function json(method, value) {
   return { method, body: JSON.stringify(value) };
 }
 
+export const audioUrl = (audioId) => `${API_URL}/api/audios/${audioId}`;
+
 export const api = {
   estado: () => request("/estado"),
   listarParticipantes: () => request("/api/participantes"),
@@ -49,6 +52,18 @@ export const api = {
   leerConfiguracion: () => request("/api/configuracion"),
   guardarConfiguracion: (datos) => request("/api/configuracion", json("PUT", datos)),
   analizar: (tipo, datos) => request(`/api/analisis/${tipo}`, json("POST", datos)),
+  // Integración de IA: capa aditiva /v1; el modo simulado sigue intacto.
+  estadoIA: () => request("/v1/estado"),
+  modelosIA: () => request("/v1/models"),
+  analizarIA: (datos) => request("/v1/analisis", json("POST", datos)),
+  subirAudio: (blob, nombre, datos = {}) => {
+    const formulario = new FormData();
+    formulario.append("audio", blob, nombre);
+    Object.entries(datos).forEach(([clave, valor]) => {
+      if (valor !== undefined && valor !== null) formulario.append(clave, String(valor));
+    });
+    return request("/api/audios", { method: "POST", body: formulario });
+  },
   limpiarDatos: () => request("/api/datos", { method: "DELETE" }),
   restablecerDemo: (datos) =>
     request("/api/datos/restablecer-demo", json("POST", datos)),

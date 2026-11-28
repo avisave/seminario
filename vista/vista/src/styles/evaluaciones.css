@@ -1,6 +1,55 @@
 /* =========================================================
-   Evaluación del habla y de lectura
+   Evaluación integral del habla y la lectura
    ========================================================= */
+
+.material-bloque {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: var(--glass-highlight);
+}
+
+.material-bloque + .material-bloque {
+  margin-top: 12px;
+}
+
+.material-bloque-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.material-bloque-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--heading);
+}
+
+.material-bloque-head strong svg {
+  color: var(--cyan-text);
+}
+
+.material-bloque-head span {
+  display: block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.material-bloque .task-words {
+  margin-top: 10px;
+}
+
+.material-bloque .reading-text {
+  max-height: 180px;
+  margin-top: 12px;
+  border-radius: 8px;
+}
 
 .evaluaciones-layout {
   display: grid;

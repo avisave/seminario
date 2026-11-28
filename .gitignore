@@ -1,0 +1,6 @@
+controler/proyecto-titulacion/backend/.env
+*.pyc
+__pycache__/
+node_modules/
+.venv/
+*~

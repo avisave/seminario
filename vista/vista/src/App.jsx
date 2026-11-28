@@ -8,8 +8,7 @@ import { AppProvider } from "./context/AppContext.jsx";
 
 import Dashboard from "./pages/Dashboard";
 import Participantes from "./pages/Participantes";
-import EvaluacionHabla from "./pages/EvaluacionHabla";
-import EvaluacionLectura from "./pages/EvaluacionLectura";
+import Evaluacion from "./pages/Evaluacion";
 import Historial from "./pages/Historial";
 import Informes from "./pages/Informes";
 import Configuracion from "./pages/Configuracion";
@@ -35,8 +34,9 @@ function AppLayout() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/participantes" element={<Participantes />} />
-            <Route path="/habla" element={<EvaluacionHabla />} />
-            <Route path="/lectura" element={<EvaluacionLectura />} />
+            <Route path="/evaluacion" element={<Evaluacion />} />
+            <Route path="/habla" element={<Navigate to="/evaluacion" replace />} />
+            <Route path="/lectura" element={<Navigate to="/evaluacion" replace />} />
             <Route path="/historial" element={<Historial />} />
             <Route path="/informes" element={<Informes />} />
             <Route path="/configuracion" element={<Configuracion />} />

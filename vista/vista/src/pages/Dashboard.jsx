@@ -25,16 +25,10 @@ const ACCESOS = [
     texto: "Agrega un nuevo participante al sistema.",
   },
   {
-    to: "/habla",
-    icon: Mic,
-    titulo: "Evaluar el habla",
-    texto: "Graba o carga una muestra de audio.",
-  },
-  {
-    to: "/lectura",
-    icon: BookOpenCheck,
-    titulo: "Evaluar lectura",
-    texto: "Analiza fluidez y precisión lectora.",
+    to: "/evaluacion",
+    icon: ClipboardList,
+    titulo: "Realizar evaluación",
+    texto: "Una prueba integral de habla y lectura.",
   },
   {
     to: "/informes",
@@ -47,11 +41,17 @@ const ACCESOS = [
 export default function Dashboard() {
   const { participantes, evaluaciones, obtenerParticipante } = useApp();
 
-  const totalHabla = evaluaciones.filter((evaluacion) => evaluacion.tipo === "habla").length;
-  const totalLectura = evaluaciones.filter((evaluacion) => evaluacion.tipo === "lectura").length;
-  const porRevisar = evaluaciones.filter(
-    (evaluacion) => evaluacion.resultado?.nivel === "revisar"
+  const totalHabla = evaluaciones.filter(
+    (evaluacion) => evaluacion.tipo === "habla" || evaluacion.tipo === "combinado"
   ).length;
+  const totalLectura = evaluaciones.filter(
+    (evaluacion) => evaluacion.tipo === "lectura" || evaluacion.tipo === "combinado"
+  ).length;
+  const nivelDe = (evaluacion) =>
+    evaluacion.tipo === "combinado"
+      ? evaluacion.resultado?.habla?.nivel ?? "proceso"
+      : evaluacion.resultado?.nivel;
+  const porRevisar = evaluaciones.filter((evaluacion) => nivelDe(evaluacion) === "revisar").length;
 
   const recientes = [...evaluaciones]
     .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
@@ -64,16 +64,10 @@ export default function Dashboard() {
         title="Dashboard"
         subtitle="Vista general de participantes y evaluaciones registradas en el backend."
         actions={
-          <>
-            <Link to="/habla" className="btn-secondary">
-              <Mic size={17} />
-              Evaluación del habla
-            </Link>
-            <Link to="/lectura" className="btn-primary">
-              <BookOpenCheck size={17} />
-              Evaluación de lectura
-            </Link>
-          </>
+          <Link to="/evaluacion" className="btn-primary">
+            <ClipboardList size={17} />
+            Ir a evaluación
+          </Link>
         }
       />
 
@@ -140,7 +134,12 @@ export default function Dashboard() {
 
             {recientes.map((evaluacion) => {
               const participante = obtenerParticipante(evaluacion.participanteId);
-              const Icono = evaluacion.tipo === "habla" ? Mic : BookOpenCheck;
+              const Icono =
+                evaluacion.tipo === "habla"
+                  ? Mic
+                  : evaluacion.tipo === "lectura"
+                    ? BookOpenCheck
+                    : ClipboardList;
               return (
                 <Link
                   to="/historial"
@@ -153,8 +152,10 @@ export default function Dashboard() {
                   </span>
                   <div className="activity-text">
                     <strong>
-                      Evaluación de {evaluacion.tipo} ·{" "}
-                      {participante?.nombre ?? "Participante eliminado"}
+                      {evaluacion.tipo === "combinado"
+                        ? "Evaluación integral"
+                        : `Evaluación de ${evaluacion.tipo}`}{" "}
+                      · {participante?.nombre ?? "Participante eliminado"}
                     </strong>
                     <span>
                       {evaluacion.tarea} · {formatFechaHora(evaluacion.fecha)}
@@ -162,7 +163,7 @@ export default function Dashboard() {
                   </div>
                   <div className="activity-badges">
                     <TipoBadge tipo={evaluacion.tipo} />
-                    {evaluacion.resultado && <NivelBadge nivel={evaluacion.resultado.nivel} />}
+                    {evaluacion.resultado && <NivelBadge nivel={nivelDe(evaluacion)} />}
                   </div>
                 </Link>
               );

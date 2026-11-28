@@ -32,6 +32,20 @@ const COLORES_NIVEL = {
   proceso: "#9db1b6",
 };
 
+function nivelDe(evaluacion) {
+  if (evaluacion.tipo === "combinado") {
+    return evaluacion.resultado?.habla?.nivel ?? "proceso";
+  }
+  return evaluacion.resultado?.nivel;
+}
+
+function precisionDe(evaluacion) {
+  if (evaluacion.tipo === "combinado") {
+    return evaluacion.resultado?.habla?.precision;
+  }
+  return evaluacion.resultado?.precision;
+}
+
 export default function Informes() {
   const { evaluaciones, participantes, configuracion, mostrarToast } = useApp();
   const [desde, setDesde] = useState("");
@@ -44,21 +58,28 @@ export default function Informes() {
     return evaluaciones.filter((evaluacion) => {
       const fecha = new Date(evaluacion.fecha);
       const coincideFecha = (!inicio || fecha >= inicio) && (!fin || fecha <= fin);
-      const coincideTipo = tipo === "todos" || evaluacion.tipo === tipo;
+      const coincideTipo =
+        tipo === "todos" ||
+        evaluacion.tipo === tipo ||
+        (evaluacion.tipo === "combinado" && ["habla", "lectura"].includes(tipo));
       return coincideFecha && coincideTipo;
     });
   }, [evaluaciones, desde, hasta, tipo]);
 
-  const totalHabla = filtradas.filter((evaluacion) => evaluacion.tipo === "habla").length;
-  const totalLectura = filtradas.filter((evaluacion) => evaluacion.tipo === "lectura").length;
+  const totalHabla = filtradas.filter(
+    (evaluacion) => evaluacion.tipo === "habla" || evaluacion.tipo === "combinado"
+  ).length;
+  const totalLectura = filtradas.filter(
+    (evaluacion) => evaluacion.tipo === "lectura" || evaluacion.tipo === "combinado"
+  ).length;
   const participantesEvaluados = new Set(filtradas.map((evaluacion) => evaluacion.participanteId)).size;
-  const precisionPromedio = promedio(filtradas.map((evaluacion) => evaluacion.resultado?.precision));
-  const alertas = filtradas.filter((evaluacion) => evaluacion.resultado?.nivel === "revisar").length;
+  const precisionPromedio = promedio(filtradas.map(precisionDe));
+  const alertas = filtradas.filter((evaluacion) => nivelDe(evaluacion) === "revisar").length;
 
   const porNivel = useMemo(() => {
     const conteo = { adecuado: 0, leve: 0, revisar: 0 };
     filtradas.forEach((evaluacion) => {
-      const nivel = evaluacion.resultado?.nivel;
+      const nivel = nivelDe(evaluacion);
       if (nivel && conteo[nivel] !== undefined) conteo[nivel] += 1;
     });
     return Object.entries(conteo).map(([nivel, valor]) => ({
@@ -99,7 +120,7 @@ export default function Informes() {
         if (!suyas.length) return null;
         const conteoNiveles = { adecuado: 0, leve: 0, revisar: 0 };
         suyas.forEach((evaluacion) => {
-          const nivel = evaluacion.resultado?.nivel;
+          const nivel = nivelDe(evaluacion);
           if (nivel && conteoNiveles[nivel] !== undefined) conteoNiveles[nivel] += 1;
         });
         const nivelPredominante = Object.entries(conteoNiveles).sort((a, b) => b[1] - a[1])[0][0];
@@ -107,9 +128,13 @@ export default function Informes() {
         return {
           participante,
           total: suyas.length,
-          habla: suyas.filter((evaluacion) => evaluacion.tipo === "habla").length,
-          lectura: suyas.filter((evaluacion) => evaluacion.tipo === "lectura").length,
-          precision: Math.round(promedio(suyas.map((evaluacion) => evaluacion.resultado?.precision))),
+          habla: suyas.filter(
+            (evaluacion) => evaluacion.tipo === "habla" || evaluacion.tipo === "combinado"
+          ).length,
+          lectura: suyas.filter(
+            (evaluacion) => evaluacion.tipo === "lectura" || evaluacion.tipo === "combinado"
+          ).length,
+          precision: Math.round(promedio(suyas.map(precisionDe))),
           nivelPredominante,
           ultima,
         };
@@ -236,6 +261,7 @@ export default function Informes() {
               <option value="todos">Todos los tipos</option>
               <option value="habla">Habla</option>
               <option value="lectura">Lectura</option>
+              <option value="combinado">Integral</option>
             </select>
           </div>
           <div className="form-field informes-filter-action">

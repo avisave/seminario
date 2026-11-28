@@ -1,11 +1,10 @@
 import { NavLink } from "react-router-dom";
 import {
   AudioLines,
-  BookOpenCheck,
+  ClipboardList,
   FileBarChart,
   History,
   LayoutDashboard,
-  Mic,
   Settings,
   ShieldCheck,
   Users,
@@ -16,8 +15,7 @@ import "../styles/layout.css";
 const NAV_PRINCIPAL = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/participantes", label: "Participantes", icon: Users },
-  { to: "/habla", label: "Evaluación del habla", icon: Mic },
-  { to: "/lectura", label: "Evaluación de lectura", icon: BookOpenCheck },
+  { to: "/evaluacion", label: "Evaluación", icon: ClipboardList },
   { to: "/historial", label: "Historial", icon: History },
   { to: "/informes", label: "Informes", icon: FileBarChart },
 ];

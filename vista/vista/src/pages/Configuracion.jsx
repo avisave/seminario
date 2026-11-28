@@ -26,7 +26,7 @@ const INFO_SISTEMA = [
   { etiqueta: "Versión del frontend", valor: "1.0.0", icon: Settings },
   { etiqueta: "Tecnologías", valor: "React + Vite + React Router", icon: Cpu },
   { etiqueta: "Backend", icon: Server, estado: "backend" },
-  { etiqueta: "Almacenamiento", valor: "PostgreSQL configurado", icon: Database },
+  { etiqueta: "Almacenamiento", valor: "PostgreSQL + MongoDB (audios)", icon: Database },
   { etiqueta: "Análisis", valor: "Habla y lectura (simulados)", icon: ShieldCheck },
 ];
 
@@ -252,8 +252,8 @@ export default function Configuracion() {
                 <Info size={16} />
                 <div>
                   <strong>Datos persistentes en el servidor</strong>
-                  Participantes, evaluaciones y preferencias se guardan en la base de datos
-                  configurada del backend. El audio sigue en el navegador y no se envía al servidor.
+                  Participantes, evaluaciones y preferencias se guardan en PostgreSQL. Las muestras
+                  de audio se almacenan en MongoDB GridFS; no se usan servicios externos.
                 </div>
               </div>
 
@@ -330,7 +330,7 @@ export default function Configuracion() {
                 </li>
                 <li>
                   <CheckCircle2 size={14} />
-                  El audio no se envía a servidores externos.
+                  Las muestras de audio se guardan en MongoDB, sin servicios externos.
                 </li>
                 <li>
                   <CheckCircle2 size={14} />

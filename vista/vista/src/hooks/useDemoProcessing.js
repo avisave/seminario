@@ -8,8 +8,8 @@ const PASOS = [
 ];
 
 /**
- * Simula el procesamiento local mientras no existe backend de IA.
- * No envía audio a ningún servicio externo.
+ * Muestra el avance mientras el backend genera un resultado simulado.
+ * No sustituye el análisis real ni constituye un diagnóstico.
  */
 export function useDemoProcessing() {
   const [procesando, setProcesando] = useState(false);

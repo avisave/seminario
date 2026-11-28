@@ -12,7 +12,9 @@ export default function ProcessingStatus({ pasos, pasoActual }) {
         </div>
         <div>
           <strong>Procesando la muestra…</strong>
-          <p>Simulación local de las etapas de análisis. No se envía audio a ningún servidor.</p>
+          <p>
+            El audio se envía al backend y el resultado se genera de forma simulada, sin diagnóstico.
+          </p>
         </div>
       </div>
 

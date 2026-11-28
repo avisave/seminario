@@ -5,8 +5,9 @@ import "../styles/layout.css";
 const TITULOS = {
   "/": "Dashboard",
   "/participantes": "Participantes",
-  "/habla": "Evaluación del habla",
-  "/lectura": "Evaluación de lectura",
+  "/evaluacion": "Evaluación",
+  "/habla": "Evaluación",
+  "/lectura": "Evaluación",
   "/historial": "Historial de evaluaciones",
   "/informes": "Informes",
   "/configuracion": "Configuración",
@@ -48,7 +49,7 @@ export default function Header({ onAbrirMenu }) {
           {formatearFechaActual()}
         </span>
 
-        <span className="header-demo" title="No hay conexión con el backend de IA">
+        <span className="header-demo" title="Resultados simulados: no hay un modelo clínico entrenado">
           <Sparkles size={14} />
           Modo demostración
         </span>

@@ -29,9 +29,10 @@ export function EstadoBadge({ estado }) {
 }
 
 export function TipoBadge({ tipo }) {
-  return (
-    <Badge tone={tipo === "habla" ? "cyan" : "yellow"}>
-      {tipo === "habla" ? "Habla" : "Lectura"}
-    </Badge>
-  );
+  const info = {
+    habla: { label: "Habla", tone: "cyan" },
+    lectura: { label: "Lectura", tone: "yellow" },
+    combinado: { label: "Integral", tone: "primary" },
+  }[tipo] ?? { label: "Evaluación", tone: "neutral" };
+  return <Badge tone={info.tone}>{info.label}</Badge>;
 }
